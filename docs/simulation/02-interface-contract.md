@@ -1,45 +1,60 @@
-# 璁炬柦鐣寗涓夌淮鐢熼暱妯℃嫙锛氭寮忔帴鍙ｈ鑼?
-鐗堟湰锛歷1.1
-鐘舵€侊細姝ｅ紡寮€鍙戞帴鍙ｅ熀绾?
-鏈枃浠惰瀹氱畻娉曟ā鍧椼€佹暟鎹ā鍧楀拰涓夌淮娓叉煋妯″潡涔嬮棿鐨勫叡鍚屾帴鍙ｃ€?鎵€鏈夊紑鍙戜汉鍛樺繀椤婚伒瀹堛€?
-## 1. 鍏ㄥ眬绾﹀畾
 
-### 1.1 鍛藉悕
+# 设施番茄三维生长模拟：正式接口规范
 
-- JavaScript瀵硅薄瀛楁锛歝amelCase
-- CSV瀛楁锛歴nake_case
-- 鏃ユ湡锛歒YYY-MM-DD
-- 鍣ㄥ畼绫诲瀷锛歴tem銆乴eaf銆乫lower銆乫ruit
+版本：v1.1
 
-### 1.2 鍗曚綅
+状态：正式开发接口基线
 
-| 鏁版嵁 | 鍗曚綅 |
+本文件规定算法模块、数据模块和三维渲染模块之间的共同接口。所有开发人员必须遵守。
+
+## 1. 全局约定
+
+### 1.1 命名
+
+- JavaScript对象字段：camelCase
+- CSV字段：snake_case
+- 日期：YYYY-MM-DD
+- 器官类型：stem、leaf、flower、fruit
+
+### 1.2 单位
+
+| 数据 | 单位 |
 |---|---|
-| 娓╁害 | 鈩?|
-| DLI | mol路m-2路day-1 |
-| 鏍珮銆佸櫒瀹橀暱搴?| cm |
-| 鑼庣矖銆佽寧鍗婂緞 | mm |
-| 鍙堕潰绉?| cm2 |
-| 骞茬墿璐ㄣ€侀矞閲?| g |
-| 妞嶆牚鍩洪儴鍧愭爣 | cm |
-| 鍣ㄥ畼鏃嬭浆瑙?| degree |
+| 温度 | ℃ |
+| DLI | mol·m-2·day-1 |
+| 株高、器官长度 | cm |
+| 茎粗、茎半径 | mm |
+| 叶面积 | cm2 |
+| 干物质、鲜重 | g |
+| 植株基部坐标 | cm |
+| 器官旋转角 | degree |
 
-浠跨湡绠楁硶缁熶竴浣跨敤鍘樼背绛夌敓鐗╁鍗曚綅銆?Three.js涓栫晫鍧愭爣缁熶竴浣跨敤绫炽€?
-### 1.3 鏁版嵁鍘熷垯
+仿真算法统一使用厘米等生物学单位。Three.js世界坐标统一使用米。
 
-- 浠跨湡缁撴灉蹇呴』鏄櫘閫欽SON鍙簭鍒楀寲瀵硅薄銆?- 绠楁硶涓嶅緱杩斿洖Three.js瀵硅薄銆?- 鎵€鏈夋鏍娇鐢ㄥ敮涓€plantId銆?- 鎵€鏈夊櫒瀹樹娇鐢ㄧǔ瀹歰rganId銆?- 鐜鏁版嵁鐢辨墍鏈夋鏍叡浜€?- 姣忔牚妞嶆牚鍏锋湁鐙珛鐢熼暱鐘舵€併€?- 鐩稿悓鍒濆鐘舵€佸拰鐜鏁版嵁蹇呴』浜х敓鍙鐜扮殑缁撴灉銆?
-## 2. 鐜鏁版嵁杈撳叆
+### 1.3 数据原则
 
-鏂囦欢锛歟nvironment.csv
+- 仿真结果必须是普通JSON可序列化对象。
+- 算法不得返回Three.js对象。
+- 所有植株使用唯一plantId。
+- 所有器官使用稳定organId。
+- 环境数据由所有植株共享。
+- 每株植株具有独立生长状态。
+- 相同初始状态和环境数据必须产生可复现的结果。
 
-瀛楁锛?
-| 瀛楁 | 绫诲瀷 | 鍗曚綅 |
+## 2. 环境数据输入
+
+文件：environment.csv
+
+字段：
+
+| 字段 | 类型 | 单位 |
 |---|---|---|
 | date | string | YYYY-MM-DD |
-| mean_temp_c | number | 鈩?|
-| dli_mol_m2_day | number | mol路m-2路day-1 |
+| mean_temp_c | number | ℃ |
+| dli_mol_m2_day | number | mol·m-2·day-1 |
 
-绀轰緥锛?
+示例：
+
 ```csv
 date,mean_temp_c,dli_mol_m2_day
 2026-04-01,23.4,16.2
@@ -47,7 +62,8 @@ date,mean_temp_c,dli_mol_m2_day
 2026-04-03,25.0,18.1
 ```
 
-瑙ｆ瀽鍚庤浆鎹负锛?
+解析后转换为：
+
 ```javascript
 {
   date: "2026-04-01",
@@ -56,9 +72,21 @@ date,mean_temp_c,dli_mol_m2_day
 }
 ```
 
-瑙勫畾锛?
-- 姣忔棩涓€琛屻€?- 鏃ユ湡蹇呴』鍗囧簭鎺掑垪銆?- 涓嶅厑璁搁噸澶嶆棩鏈熴€?- 鏃ユ湡蹇呴』杩炵画锛屼笉鍏佽缂烘棩銆?- 娓╁害蹇呴』涓烘湁鏁堟暟鍊笺€?- DLI蹇呴』涓哄ぇ浜庢垨绛変簬0鐨勬湁鏁堟暟鍊笺€?- 涓嶅厑璁哥┖鐧界幆澧冨€笺€?- 鏂囦欢閲囩敤UTF-8缂栫爜锛屽厑璁窧OM銆?- 涓嶈繘琛岃嚜鍔ㄦ彃鍊笺€?- 绗竴鏉＄幆澧冭褰曞繀椤绘槸鍒濆妞嶆牚瑙傛祴鏃ユ湡鐨勪笅涓€澶┿€?
-鎺ュ彛绫诲瀷锛?
+规定：
+
+- 每日一行。
+- 日期必须升序排列。
+- 不允许重复日期。
+- 日期必须连续，不允许缺日。
+- 温度必须为有效数值。
+- DLI必须为大于或等于0的有效数值。
+- 不允许空白环境值。
+- 文件采用UTF-8编码，允许BOM。
+- 不进行自动插值。
+- 第一条环境记录必须是初始植株观测日期的下一天。
+
+接口类型：
+
 ```typescript
 type EnvironmentRecord = {
   date: string
@@ -67,8 +95,9 @@ type EnvironmentRecord = {
 }
 ```
 
-## 3. 鍒濆妞嶆牚鐘舵€佹帴鍙?
-鏂囦欢锛歩nitial-plant-state.json
+## 3. 初始植株状态接口
+
+文件：initial-plant-state.json
 
 ```json
 {
@@ -88,25 +117,29 @@ type EnvironmentRecord = {
 }
 ```
 
-浠ヤ笂鏁板€间粎鐢ㄤ簬婕旂ず锛屼笉鑳戒綔涓虹湡瀹炵暘鑼勫疄楠屽弬鏁般€?
-瀛楁锛?
-| 瀛楁 | 绫诲瀷 | 鍗曚綅 |
+以上数值仅用于演示，不能作为真实番茄实验参数。
+
+字段：
+
+| 字段 | 类型 | 单位 |
 |---|---|---|
-| observationDate | string | 鏃ユ湡 |
+| observationDate | string | 日期 |
 | ageDays | number | day |
 | heightCm | number | cm |
 | stemDiameterMm | number | mm |
-| nodeCount | integer | 涓?|
-| leafCount | integer | 鐗?|
+| nodeCount | integer | 个 |
+| leafCount | integer | 片 |
 | totalLeafAreaCm2 | number | cm2 |
 | organDryMassG.stem | number | g |
 | organDryMassG.leaf | number | g |
 | organDryMassG.flower | number | g |
 | organDryMassG.fruit | number | g |
 
-鍒濆鍣ㄥ畼鎷撴墤鍜屽嚑浣曞舰鎬佺敱绠楁硶妯″潡鏍规嵁鍒濆鐘舵€佸強褰㈡€佸弬鏁板缓绔嬨€?
-绯荤粺榛樿灏嗗垵濮嬫ā鏉垮鍒剁粰姣忔牚鐣寗銆?姣忔牚妞嶆牚闅忓悗鐙珛鏇存柊鐘舵€侊紝涓嶄汉涓哄鍔犻殢鏈哄樊寮傘€?
-## 4. 绉嶆甯冨眬鎺ュ彛
+初始器官拓扑和几何形态由算法模块根据初始状态及形态参数建立。
+
+系统默认将初始模板复制给每株番茄。每株植株随后独立更新状态，不人为增加随机差异。
+
+## 4. 种植布局接口
 
 ```json
 {
@@ -122,25 +155,36 @@ type EnvironmentRecord = {
 }
 ```
 
-瀛楁锛?
-| 瀛楁 | 绫诲瀷 | 鍗曚綅 |
+字段：
+
+| 字段 | 类型 | 单位 |
 |---|---|---|
-| plantCount | integer | 鏍?|
-| rowCount | integer | 琛?|
+| plantCount | integer | 株 |
+| rowCount | integer | 行 |
 | rowSpacingCm | number | cm |
 | plantSpacingCm | number | cm |
 | originCm | object | cm |
 
-瑕佹眰锛?
-- plantCount蹇呴』澶т簬0銆?- rowCount蹇呴』澶т簬0涓斾笉澶т簬plantCount銆?- 闂磋窛蹇呴』澶т簬0銆?- originCm蹇呴』鎻愪緵x銆亂銆亃銆?
-妞嶆牚鎸夌収琛屼紭鍏堥『搴忔帓鍒椼€?
-姣忔牚缂栧彿锛?
-P001銆丳002銆丳003鈥︹€?
+要求：
+
+- plantCount必须大于0。
+- rowCount必须大于0且不大于plantCount。
+- 间距必须大于0。
+- originCm必须提供x、y、z。
+
+植株按照行优先顺序排列。
+
+每株编号：
+
+P001、P002、P003……
+
 植株采用均匀分配到各行的方式。
 
-rowIndex = floor(plantIndex * rowCount / plantCount)
+```javascript
+rowIndex = Math.floor(plantIndex * rowCount / plantCount)
 
 columnIndex = 当前rowIndex中此前已分配的植株数量
+```
 
 实现时使用rowCounts数组记录各行已分配数量：
 
@@ -152,17 +196,21 @@ columnIndex = 当前rowIndex中此前已分配的植株数量
 
 保证每株只分配一次，且所有行均匀分布。
 
-姣忔牚鍩洪儴鍧愭爣锛?
+每株基部坐标：
+
+```javascript
 x = originCm.x + rowIndex * rowSpacingCm
 
 y = originCm.y
 
 z = originCm.z + columnIndex * plantSpacingCm
+```
 
-rowIndex鍜宑olumnIndex浠?寮€濮嬨€?
-## 5. 妯″瀷鍙傛暟鎺ュ彛
+rowIndex和columnIndex从0开始。
 
-璋冪敤鏃讹細
+## 5. 模型参数接口
+
+调用时：
 
 ```javascript
 modelConfig = {
@@ -170,14 +218,17 @@ modelConfig = {
 }
 ```
 
-鍙傛暟鏂囦欢缁撴瀯鍜屾潵婧愯鑼冭03-data-and-parameters.md銆?
-绠楁硶涓嶅緱浠庨〉闈㈢粍浠剁洿鎺ヨ鍙栧弬鏁般€?
-## 6. 鐢熼暱浠跨湡鍐呮牳鎺ュ彛
+参数文件结构和来源规范见03-data-and-parameters.md。
 
-鏂囦欢锛?
+算法不得从页面组件直接读取参数。
+
+## 6. 生长仿真内核接口
+
+文件：
+
 src/modules/simulation/engine/createSimulationEngine.js
 
-鍞竴鍒濆鍖栧叆鍙ｏ細
+唯一初始化入口：
 
 ```javascript
 createSimulationEngine({
@@ -188,27 +239,46 @@ createSimulationEngine({
 })
 ```
 
-杩斿洖engine瀵硅薄銆?
-蹇呴』瀹炵幇锛?
-| 鏂规硶 | 杈撳叆 | 杩斿洖 |
+返回engine对象。
+
+必须实现：
+
+| 方法 | 输入 | 返回 |
 |---|---|---|
-| initialize() | 鏃?| 鍒濆SimulationSnapshot |
-| step() | 鏃?| 涓嬩竴鏃imulationSnapshot |
-| getSnapshot() | 鏃?| 褰撳墠SimulationSnapshot |
-| getHistory() | 鏃?| SimulationSnapshot鏁扮粍 |
-| reset() | 鏃?| 鍒濆SimulationSnapshot |
+| initialize() | 无 | 初始SimulationSnapshot |
+| step() | 无 | 下一日SimulationSnapshot |
+| getSnapshot() | 无 | 当前SimulationSnapshot |
+| getHistory() | 无 | SimulationSnapshot数组 |
+| reset() | 无 | 初始SimulationSnapshot |
 
-### 鏃堕棿瑙勫垯
+### 时间规则
 
-- dayIndex=0琛ㄧず鍒濆鐘舵€併€?- 鍒濆鏃ユ湡涓篿nitialPlantState.observationDate銆?- 绗竴鏉＄幆澧冭褰曚负鍒濆鏃ユ湡鐨勪笅涓€澶┿€?- step()姣忔鎺ㄨ繘涓€澶┿€?- 姣忔鎺ㄨ繘鏃ユ湡涓庣幆澧僀SV瀵瑰簲銆?- getHistory()鍖呭惈dayIndex=0鐨勫垵濮嬬姸鎬併€?- reset()鎭㈠鍏ㄩ儴妞嶆牚鐨勫垵濮嬬姸鎬併€?- 鐜鏁版嵁鑰楀敖鍚庝豢鐪熷畬鎴愩€?- 瀹屾垚鍚庣户缁皟鐢╯tep()蹇呴』浜х敓SIMULATION_COMPLETED閿欒銆?
-### 鍒濆鍖栨鏌?
-initialize()蹇呴』妫€鏌ワ細
+- dayIndex=0表示初始状态。
+- 初始日期为initialPlantState.observationDate。
+- 第一条环境记录为初始日期的下一天。
+- step()每次推进一天。
+- 每次推进日期与环境CSV对应。
+- getHistory()包含dayIndex=0的初始状态。
+- reset()恢复全部植株的初始状态。
+- 环境数据耗尽后仿真完成。
+- 完成后继续调用step()必须产生SIMULATION_COMPLETED错误。
 
-- 鍥涚被杈撳叆鏄惁瀹屾暣銆?- 鐜鏁版嵁鏃ユ湡鏄惁杩炵画銆?- 鍒濆鏃ユ湡鍜岀涓€鏉＄幆澧冩暟鎹槸鍚﹀尮閰嶃€?- 绉嶆甯冨眬鏄惁鏈夋晥銆?- 鐢熺墿瀛﹀弬鏁版槸鍚﹀畬鏁淬€?- 鍒濆鐘舵€佹暟鍊兼槸鍚︽湁鏁堛€?
-涓嶅悎娉曟椂鎶涘嚭SimulationInputError锛屼笉鍏佽闈欓粯浣跨敤閿欒鏁版嵁銆?
-## 7. 浠跨湡缁撴灉鎺ュ彛
+### 初始化检查
 
-缁熶竴绫诲瀷锛歋imulationSnapshot
+initialize()必须检查：
+
+- 四类输入是否完整。
+- 环境数据日期是否连续。
+- 初始日期和第一条环境数据是否匹配。
+- 种植布局是否有效。
+- 生物学参数是否完整。
+- 初始状态数值是否有效。
+
+不合法时抛出SimulationInputError，不允许静默使用错误数据。
+
+## 7. 仿真结果接口
+
+统一类型：SimulationSnapshot
 
 ```javascript
 {
@@ -232,7 +302,8 @@ initialize()蹇呴』妫€鏌ワ細
 }
 ```
 
-鍒濆蹇収environment涓簄ull銆?浠庣涓€澶╄绠楀畬鎴愬悗锛宔nvironment鎵嶅寘鍚湡瀹炶緭鍏ヨ褰曘€?
+初始快照environment为null。从第一天计算完成后，environment才包含真实输入记录。
+
 ### 7.1 environment
 
 ```javascript
@@ -244,18 +315,21 @@ initialize()蹇呴』妫€鏌ワ細
 
 ### 7.2 populationMetrics
 
-| 瀛楁 | 鍚箟 |
+| 字段 | 含义 |
 |---|---|
-| plantCount | 妞嶆牚鎬绘暟 |
-| averageHeightCm | 缇や綋骞冲潎鏍珮 |
-| averageLeafAreaCm2 | 鍗曟牚骞冲潎鍙堕潰绉?|
-| totalFruitCount | 缇や綋鏋滃疄鎬绘暟 |
-| estimatedYieldKg | 缇や綋棰勮鏋滃疄椴滈噸鎬婚噺锛屽崟浣峩g |
+| plantCount | 植株总数 |
+| averageHeightCm | 群体平均株高 |
+| averageLeafAreaCm2 | 单株平均叶面积 |
+| totalFruitCount | 群体果实总数 |
+| estimatedYieldKg | 群体预计果实鲜重总量，单位kg |
 
-estimatedYieldKg锛?
-鎵€鏈夋鏍猣ruitFreshMassG涔嬪拰闄や互1000銆?
-骞冲潎鏍珮鍜屽钩鍧囧彾闈㈢Н鍧囨寜褰撳墠鍏ㄩ儴妞嶆牚璁＄畻銆?
-### 7.3 鍗曟牚plant瀵硅薄
+estimatedYieldKg：
+
+所有植株fruitFreshMassG之和除以1000。
+
+平均株高和平均叶面积均按当前全部植株计算。
+
+### 7.3 单株plant对象
 
 ```javascript
 {
@@ -285,7 +359,8 @@ estimatedYieldKg锛?
 }
 ```
 
-metrics瀛楁锛?
+metrics字段：
+
 - heightCm
 - stemDiameterMm
 - leafCount
@@ -294,10 +369,12 @@ metrics瀛楁锛?
 - fruitCount
 - fruitFreshMassG
 
-鎵€鏈夋暟鍊煎繀椤讳笌璇ユ牚鐨勫櫒瀹樻暟鎹繚鎸佷竴鑷淬€?
-### 7.4 鍗曚釜organ瀵硅薄
+所有数值必须与该株的器官数据保持一致。
 
-缁熶竴缁撴瀯锛?
+### 7.4 单个organ对象
+
+统一结构：
+
 ```javascript
 {
   organId: "P001-LEAF-N01",
@@ -331,11 +408,21 @@ metrics瀛楁锛?
 }
 ```
 
-閫氱敤瀛楁锛?
-- organId锛氬叏鐢熷懡鍛ㄦ湡淇濇寔绋冲畾銆?- organType锛歴tem銆乴eaf銆乫lower銆乫ruit銆?- parentOrganId锛氱埗鍣ㄥ畼缂栧彿锛涙牴鍣ㄥ畼涓簄ull銆?- nodeIndex锛氭墍灞炶妭鐐癸紱涓嶉€傜敤鏃朵负null銆?- dryMassG锛氬櫒瀹樺共鐗╄川閲忋€?- positionCm锛氬櫒瀹橀檮鐫€鐐规垨鑼庢璧风偣锛岀浉瀵规鏍熀閮ㄣ€?- rotationDeg锛氬眬閮╔YZ娆ф媺鏃嬭浆瑙掑害銆?- geometry锛氬櫒瀹樼被鍨嬪搴旂殑鍑犱綍鍙傛暟銆?
-### 7.5 鍚勫櫒瀹榞eometry鍏蜂綋瑙勫畾
+通用字段：
 
-鑼巗tem锛?
+- organId：全生命周期保持稳定。
+- organType：stem、leaf、flower、fruit。
+- parentOrganId：父器官编号；根器官为null。
+- nodeIndex：所属节点；不适用时为null。
+- dryMassG：器官干物质量。
+- positionCm：器官附着点或茎段起点，相对植株基部。
+- rotationDeg：局部XYZ欧拉旋转角度。
+- geometry：器官类型对应的几何参数。
+
+### 7.5 各器官geometry具体规定
+
+茎stem：
+
 ```javascript
 {
   lengthCm: 5,
@@ -343,7 +430,8 @@ metrics瀛楁锛?
 }
 ```
 
-鍙秎eaf锛?
+叶leaf：
+
 ```javascript
 {
   lengthCm: 12,
@@ -353,14 +441,16 @@ metrics瀛楁锛?
 }
 ```
 
-鑺眆lower锛?
+花flower：
+
 ```javascript
 {
   diameterCm: 1.5
 }
 ```
 
-鏋渇ruit锛?
+果fruit：
+
 ```javascript
 {
   diameterCm: 3,
@@ -369,19 +459,25 @@ metrics瀛楁锛?
 }
 ```
 
-浠ヤ笂浠呬负鍑犱綍瀛楁绀轰緥锛屼笉鏄ā鍨嬪弬鏁般€?
-maturityStage鑼冨洿涓?鑷?銆?
-鍣ㄥ畼ID绀轰緥锛?
-- 鑼庯細P001-STEM-N01
-- 鍙讹細P001-LEAF-N01
-- 鑺憋細P001-FLOWER-I01-F01
-- 鏋滐細P001-FRUIT-I01-F01
+以上仅为几何字段示例，不是模型参数。
 
-宸叉湁鍣ㄥ畼ID涓嶅緱鍥犳瘡鏃ョ敓闀胯€屾敼鍙樸€?
-鏂板鍣ㄥ畼鐢熸垚鏂癐D銆?
-## 8. 浠跨湡鎺у埗鎺ュ彛
+maturityStage范围为0到1。
 
-鏂囦欢锛?
+器官ID示例：
+
+- 茎：P001-STEM-N01
+- 叶：P001-LEAF-N01
+- 花：P001-FLOWER-I01-F01
+- 果：P001-FRUIT-I01-F01
+
+已有器官ID不得因每日生长而改变。
+
+新增器官生成新ID。
+
+## 8. 仿真控制接口
+
+文件：
+
 src/modules/simulation/engine/createSimulationController.js
 
 ```javascript
@@ -394,7 +490,8 @@ createSimulationController({
 })
 ```
 
-杩斿洖锛?
+返回：
+
 - start()
 - pause()
 - step()
@@ -402,7 +499,7 @@ createSimulationController({
 - dispose()
 - getStatus()
 
-鐘舵€佸彇鍊硷細
+状态取值：
 
 - ready
 - running
@@ -410,74 +507,96 @@ createSimulationController({
 - completed
 - disposed
 
-瑙勫垯锛?
-start()锛氭寜intervalMs杩炵画鎺ㄨ繘锛屾瘡娆℃帹杩涗竴澶┿€?
-pause()锛氬仠姝㈣繛缁繍琛屻€?
-step()锛氬仠姝㈣嚜鍔ㄦ挱鏀惧苟鍗曠嫭鎺ㄨ繘涓€澶┿€?
-reset()锛氬仠姝㈣繍琛屽苟鎭㈠鍒濆鐘舵€併€?
-dispose()锛氭竻闄よ鏃跺櫒鍜岃繍琛岃祫婧愩€?
-getStatus()锛氳繑鍥炲綋鍓嶇姸鎬併€?
-onSnapshot(snapshot)锛氭瘡娆″垵濮嬪寲銆佹帹杩涙垨閲嶇疆鍚庤皟鐢ㄣ€?
-onStatusChange(status)锛氳繍琛岀姸鎬佸彉鍖栨椂璋冪敤銆?
-onError(error)锛氬彂鐢熻绠楅敊璇椂璋冪敤銆?
-鐜鏁版嵁鑰楀敖鏃惰嚜鍔ㄥ仠姝㈠苟璁剧疆completed銆?
-dispose鍚庝笉鍏佽缁х画杩愯銆?
-## 9. 鏁版嵁妯″潡鎺ュ彛
+规则：
 
-鏂囦欢锛?
+start()：按intervalMs连续推进，每次推进一天。
+
+pause()：停止连续运行。
+
+step()：停止自动播放并单独推进一天。
+
+reset()：停止运行并恢复初始状态。
+
+dispose()：清除计时器和运行资源。
+
+getStatus()：返回当前状态。
+
+onSnapshot(snapshot)：每次初始化、推进或重置后调用。
+
+onStatusChange(status)：运行状态变化时调用。
+
+onError(error)：发生计算错误时调用。
+
+环境数据耗尽时自动停止并设置completed。
+
+dispose后不允许继续运行。
+
+## 9. 数据模块接口
+
+文件：
+
 src/modules/simulation/data/
 
-### 鐜鏁版嵁
+### 环境数据
 
 ```javascript
 parseEnvironmentCsv(file)
 ```
 
-杩斿洖Promise<EnvironmentRecord[]>銆?
-### 鐪熷疄瑙傛祴鏁版嵁
+返回Promise<EnvironmentRecord[]>。
+
+### 真实观测数据
 
 ```javascript
 parseObservationCsv(file)
 ```
 
-杩斿洖Promise<ObservationRecord[]>銆?
-### 鏁版嵁瀵规瘮
+返回Promise<ObservationRecord[]>。
+
+### 数据对比
 
 ```javascript
 compareObservationData(observations, history)
 ```
 
-杩斿洖閫愭棩鏈熴€侀€愭鏍殑瀹炴祴涓庢ā鎷熺粨鏋滃姣斻€?
-### CSV瀵煎嚭
+返回逐日期、逐植株的实测与模拟结果对比。
+
+### CSV导出
 
 ```javascript
 exportMetricsCsv(history)
 ```
 
-瀵煎嚭姣忔棩缇や綋鎸囨爣銆?
-### JSON瀵煎嚭
+导出每日群体指标。
+
+### JSON导出
 
 ```javascript
 exportSimulationJson(result)
 ```
 
-瀵煎嚭瀹屾暣浠跨湡杩囩▼銆?
-瀵煎嚭閫氳繃娴忚鍣ㄤ笅杞藉畬鎴愩€?
-## 10. 閿欒澶勭悊鎺ュ彛
+导出完整仿真过程。
 
-鏁版嵁杈撳叆鍜屽弬鏁伴獙璇侀敊璇粺涓€浣跨敤锛?
+导出通过浏览器下载完成。
+
+## 10. 错误处理接口
+
+数据输入和参数验证错误统一使用：
+
 ```javascript
 {
   name: "SimulationInputError",
   code: "INVALID_ENVIRONMENT_DATE",
-  message: "鐜鏁版嵁鏃ユ湡涓嶈繛缁?,
+  message: "环境数据日期不连续",
   field: "date",
   rowNumber: 3
 }
 ```
 
-code蹇呴』鑳藉鍖哄垎閿欒绫诲瀷銆?
-鑷冲皯鏀寔锛?
+code必须能够区分错误类型。
+
+至少支持：
+
 - INVALID_CSV_HEADER
 - INVALID_NUMBER
 - INVALID_DATE
@@ -488,11 +607,18 @@ code蹇呴』鑳藉鍖哄垎閿欒绫诲瀷銆?
 - INVALID_MODEL_PARAMETERS
 - SIMULATION_COMPLETED
 
-rowNumber鎴杅ield涓嶉€傜敤鏃跺厑璁镐负null銆?
-## 11. 鍏卞悓寮€鍙戣鍒?
-绠楁硶妯″潡璐熻矗浜х敓瀹屾暣SimulationSnapshot銆?
-娓叉煋妯″潡鍙秷璐筍imulationSnapshot銆?
-娓叉煋妯″潡涓嶉噸鏂拌绠楃敓鐗╁鎸囨爣銆?
-绠楁硶妯″潡涓嶅紩鐢═hree.js銆?
-Vue椤甸潰涓嶇洿鎺ュ疄鐜扮敓闀垮叕寮忋€?
-浠讳綍鍏卞悓鎺ュ彛鍙樺寲蹇呴』鏇存柊鏈枃浠躲€
+rowNumber或field不适用时允许为null。
+
+## 11. 共同开发规则
+
+算法模块负责产生完整SimulationSnapshot。
+
+渲染模块只消费SimulationSnapshot。
+
+渲染模块不重新计算生物学指标。
+
+算法模块不引用Three.js。
+
+Vue页面不直接实现生长公式。
+
+任何共同接口变化必须更新本文件。

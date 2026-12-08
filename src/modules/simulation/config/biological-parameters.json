@@ -1,122 +1,122 @@
 {
   "schemaVersion": "1.0.0",
   "modelId": "tomato-fspm-simplified",
-  "modelVersion": "1.0.0",
+  "modelVersion": "1.0.1",
   "parameterSources": {
     "thermal.baseTemperatureC": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "演示积温阈值，待测定或文献核验"
+      "note": "演示积温阈值，待测定或文献核验。适用限制：10 °C 是积温定义，不证明本批最优；不能用成熟基温替代全株共享基温。"
     },
     "thermal.phyllochronDegreeDays": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "约每50度日生成一个节位的演示速率，待测定或文献核验"
+      "note": "约每50度日生成一个节位的演示速率，待测定或文献核验。适用限制：先核对基温、温度响应及出叶定义，再移植；日数不能乘无依据的常量。"
     },
     "thermal.firstInflorescenceNodeIndex": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "第8节始花的演示假设，待测定或文献核验"
+      "note": "第8节始花的演示假设，待测定或文献核验。适用限制：需按主轴真实节位、首穗定义和初始节位对齐。"
     },
     "thermal.fruitSetThermalTimeDegreeDays": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "开花后延迟约一周的演示假设，待测定或文献核验"
+      "note": "开花后延迟约一周的演示假设，待测定或文献核验。适用限制：开花到成熟不能代替开花到坐果；需要定义坐果事件。"
     },
     "thermal.fruitMaturityThermalTimeDegreeDays": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "坐果后约数周逐步成熟的演示假设，待测定或文献核验"
+      "note": "坐果后约数周逐步成熟的演示假设，待测定或文献核验。适用限制：以基温10换算开花至成熟为380/520/552/672 °C·d；仍含坐果前阶段，不能直接赋值。"
     },
     "photosynthesis.radiationUseEfficiencyGPerMJ": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "演示光能转换效率，待测定或文献核验"
+      "note": "2.5 g 干物质/MJ 截获 PAR 的演示估值，口径与 Saito et al. (2020) 式 3.2 兼容；本批 CO₂、冠层吸收和干重增量尚未配对，未标定。"
     },
     "photosynthesis.lightExtinctionCoefficient": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "假定中等冠层消光，待测定或文献核验"
+      "note": "假定中等冠层消光，待测定或文献核验。适用限制：公式相同，光环境、叶面积定义和冠层结构须匹配。"
     },
     "photosynthesis.parEnergyMJPerMol": {
-      "sourceType": "estimated",
-      "reference": "Issue #3 简化仿真演示假设",
-      "note": "按代表波长约550 nm估算光子摩尔能量，待测定或文献核验"
+      "sourceType": "literature",
+      "reference": "Saito et al. (2020), Eq. 4.1; Thimijan & Heins (1983), https://doi.org/10.2503/hortj.UTD-171",
+      "note": "4.57 μmol/J 的倒数为 0.218818381 MJ/mol。适用于论文所用太阳 PAR 近似，乘冠层处 DLI 得 PAR 能量；未测本温室光谱，不用于 lx 换算或重复计入温室透射。"
     },
     "allocation.sinkStrength.stem": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "相对叶片汇权重，待测定或文献核验"
+      "note": "相对叶片汇权重，待测定或文献核验。适用限制：年龄函数、器官粒度和归一化口径不同。"
     },
     "allocation.sinkStrength.leaf": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "相对权重基准，待测定或文献核验"
+      "note": "相对权重基准，待测定或文献核验。适用限制：本模型为整叶并无龄期函数；1 仅作尺度锚。"
     },
     "allocation.sinkStrength.flower": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "花期较小汇权重，待测定或文献核验"
+      "note": "花期较小汇权重，待测定或文献核验。适用限制：不能拿叶柄或果实参数充当花汇。"
     },
     "allocation.sinkStrength.fruit": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "果实较大汇权重，待测定或文献核验"
+      "note": "果实较大汇权重，待测定或文献核验。适用限制：61.3 不能当静态每日权重；受果数和坐果率影响。"
     },
     "morphology.specificLeafAreaCm2PerG": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "演示叶干质量到面积换算，待测定或文献核验"
+      "note": "演示叶干质量到面积换算，待测定或文献核验。适用限制：10,000 除以比叶重；成熟整株截面与新增叶系数不同。"
     },
     "morphology.leafLengthWidthRatio": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "演示叶片长宽比，待测定或文献核验"
+      "note": "演示叶片长宽比，待测定或文献核验。适用限制：小叶比例不能直接用于整复叶，需一致的外轮廓。"
     },
     "morphology.leafShapeFactor": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "演示叶形面积修正，待测定或文献核验"
+      "note": "演示叶形面积修正，待测定或文献核验。适用限制：模型形式可参考；应用前对本批叶片重测长宽及面积。"
     },
     "morphology.internodeLengthCm": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "演示节间长，待测定或文献核验"
+      "note": "演示节间长，待测定或文献核验。适用限制：mm÷10、m×100；不同节位及密度，不能直接取成统一常数。"
     },
     "morphology.stemDryMatterDensityGPerCm3": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "含孔隙的演示茎干物质体积密度，待测定或文献核验"
+      "note": "含孔隙的演示茎干物质体积密度，待测定或文献核验。适用限制：鲜组织密度不能替代模型干重/几何体积。"
     },
     "morphology.fruitDryMatterFraction": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "演示果实干鲜质量比例，待测定或文献核验"
+      "note": "演示果实干鲜质量比例，待测定或文献核验。适用限制：百分数除以100；当前固定分数与发育期动态不同。"
     },
     "morphology.fruitDensityGPerCm3": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "用水密度近似果实密度，待测定或文献核验"
+      "note": "用水密度近似果实密度，待测定或文献核验。适用限制：单横径不足以确认球体体积，独立测体积。"
     },
     "reproduction.flowersPerInflorescence": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "演示每穗花数，待测定或文献核验"
+      "note": "演示每穗花数，待测定或文献核验。适用限制：样本均值非整数；受品种、节位及摘花影响。"
     },
     "reproduction.fruitSetRate": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "演示每穗5朵中4朵坐果，待测定或文献核验"
+      "note": "演示每穗5朵中4朵坐果，待测定或文献核验。适用限制：组均值之比不是逐穗概率；实现为确定性阶梯。"
     },
     "reproduction.flowerDiameterCm": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "演示花直径，待测定或文献核验"
+      "note": "演示花直径，待测定或文献核验。适用限制：需统一开花阶段、花冠直径定义。"
     },
     "reproduction.phyllotaxisAngleDeg": {
       "sourceType": "estimated",
       "reference": "Issue #3 简化仿真演示假设",
-      "note": "黄金角近似作为演示叶序，待测定或文献核验"
+      "note": "黄金角近似作为演示叶序，待测定或文献核验。适用限制：纯方位旋转可比较；该文的三维光反馈在本模型不存在。"
     }
   },
   "thermal": {
@@ -129,7 +129,7 @@
   "photosynthesis": {
     "radiationUseEfficiencyGPerMJ": 2.5,
     "lightExtinctionCoefficient": 0.65,
-    "parEnergyMJPerMol": 0.218
+    "parEnergyMJPerMol": 0.218818381
   },
   "allocation": {
     "sinkStrength": {

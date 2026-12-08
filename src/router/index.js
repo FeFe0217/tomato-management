@@ -4,10 +4,11 @@ import DashboardView from '../views/DashboardView.vue'
 import EnvironmentView from '../views/EnvironmentView.vue'
 import IrrigationView from '../views/IrrigationView.vue'
 import GrowthView from '../views/GrowthView.vue'
-import AnalyticsView from '../views/AnalyticsView.vue'
+import GrowthSimulationView from '../views/GrowthSimulationView.vue'
 
 // 五个页面的路由配置
 const routes = [
+  { path: '/simulation', component: GrowthSimulationView },
   {
     path: '/',
     redirect: '/overview'
@@ -35,7 +36,7 @@ const routes = [
   {
     path: '/analytics',
     name: 'Analytics',
-    component: AnalyticsView
+    redirect: '/simulation'
   },
   {
     path: '/:pathMatch(.*)*',

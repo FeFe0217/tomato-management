@@ -1,0 +1,2 @@
+<script setup>defineProps(['status']);defineEmits(['start','pause','step','reset'])</script>
+<template><div><button :disabled="status==='running'||status==='completed'" @click="$emit('start')">开始</button><button :disabled="status!=='running'" @click="$emit('pause')">暂停</button><button :disabled="status==='completed'" @click="$emit('step')">单步</button><button @click="$emit('reset')">重置</button></div></template>

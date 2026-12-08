@@ -142,3 +142,13 @@ test('disposing from a snapshot callback leaves the controller disposed', () => 
   assert.equal(controller.getStatus(), 'disposed')
   assert.equal(e.getSnapshot().dayIndex, 0)
 })
+
+test('a nonfinite derived snapshot leaves the previous day intact', () => {
+  const params = structuredClone(biologicalParameters)
+  params.morphology.specificLeafAreaCm2PerG = Number.MAX_VALUE
+  const e = engine(1e9, 30, { modelConfig: { biologicalParameters: params } })
+  const before = e.initialize()
+  assert.throws(() => e.step(), { code: 'NONFINITE_SIMULATION_OUTPUT' })
+  assert.deepEqual(e.getHistory(), [before])
+  assert.throws(() => e.step(), { code: 'NONFINITE_SIMULATION_OUTPUT' })
+})

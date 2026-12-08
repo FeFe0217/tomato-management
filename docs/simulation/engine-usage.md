@@ -59,3 +59,15 @@ node scripts/run-simulation-experiment.js `
 2. 为每季取得同批次、同日期的可靠 DLI。可使用直接测量的 DLI 或从有时间戳、覆盖情况和传感器说明的 PPFD 数据积分。夏季原始序列标为 2025 年，日均表标为 2026 年，需先确认批次年份。日均 lx 不作替代，也不补缺日。
 3. 准备起始日前一日的初始状态与现场布局。核实生长表的年份、株高和茎粗单位、植株标签，再建立源标签到仿真 `plantId` 的映射。干物质与果实表的样本编号在确认采样日期、统计层级和对应植株之前保持独立。
 4. 仅在逐日温度与 DLI、初始观测和布局齐备后运行 `--data-kind user-supplied`。逐株验证需同季、同日、同株及同单位的观测。参数来源保持当前 `estimated` 标记，直到有独立证据支持更新。
+
+## 浏览器联调和误差分析
+
+进入「生长模拟」，点击「运行准备 · 30 天合成数据」。初始化会显示第 0 天，可单步或连续运行至第 30 天。下载按钮导出群体指标 CSV 和完整 JSON，合成输出带 `synthetic-` 文件名前缀，JSON 另含 `dataKind: "synthetic"`。
+
+实测输入通过上述接入检查后，先按季节或独立植株批次划分标定集和保留验证集，固定初始配置、参数候选和比较指标。将各候选参数 JSON 单独送入已有独立实验入口。只用标定集误差选择候选参数，保存其来源、输入和完整结果，最终用保留集评价。可用下列命令按日期和植株计算各指标 MAE、RMSE 和偏差（模拟减观测）。报告同时列出可计算的样本数和未匹配记录数，缺值不补齐。
+
+```powershell
+node scripts/evaluate-simulation.js <observations.csv> <simulation-result.json> <comparison-context.json>
+```
+
+比较上下文 JSON 需包含 `observation` 和 `simulation`。两侧各声明 `season`（`winter`、`summer` 或 `synthetic`）、相同的已核实 `batch`、`level: "plant"` 及 `units: "simulation-contract-v1"`，并声明相同的已核实植株编号体系 `plantIdentity`。观测的 `dataKind` 为 `observed` 或 `synthetic`，仿真为 `user-supplied` 或 `synthetic`，须与仿真结果一致。浏览器在载入仿真和观测后上传同一结构的比较上下文。标准单位见观测 CSV 列名。元数据须由调用者根据源表核实，脚本无法从数值判断真实单位或样本身份。匹配率按同日同株的记录数除以输入记录数计算，逐指标的有效样本数另报。空表的匹配率和无有效样本的误差为 null。

@@ -125,3 +125,27 @@ test('mass audit detects incorrect allocations even when total plant mass balanc
   const corrupt = snapshot([{ ...stem, dryMassG: 2 }, { ...fruit, dryMassG: 1 }])
   assert.throws(() => checkMassBalance(previous, corrupt, 1, parameters), { code: 'ORGAN_DRY_MASS_IMBALANCE' })
 })
+
+test('evaluation reports signed error and leaves unmatched or missing measurements out of aggregates', async t => {
+  const dir = await temporaryDirectory(t)
+  const observations = join(dir, 'observations.csv')
+  const simulation = join(dir, 'simulation.json')
+  await writeFile(observations, 'date,plant_id,height_cm,stem_diameter_mm,node_count,leaf_count,leaf_area_cm2,flower_count,fruit_count,fruit_fresh_mass_g\n' +
+    '2026-04-01,P001,18,,,,,,,\n2026-04-01,P002,30,,,,,,,\n2026-04-01,P003,4,,,,,,,\n')
+  await writeFile(simulation, JSON.stringify({ dataKind: 'synthetic', history: [
+    { date: '2026-04-01', plants: [{ plantId: 'P001', metrics: { heightCm: 20 } }, { plantId: 'P003', metrics: { heightCm: 0 } }] },
+  ] }))
+  const context = join(dir, 'context.json')
+  const identity = { season: 'synthetic', batch: 'demo', level: 'plant', units: 'simulation-contract-v1', plantIdentity: 'demo-fixture', dataKind: 'synthetic' }
+  await writeFile(context, JSON.stringify({ observation: identity, simulation: identity }))
+  const args = ['scripts/evaluate-simulation.js', observations, simulation, context]
+  const { stdout } = await exec(process.execPath, args)
+  const output = JSON.parse(stdout)
+  assert.equal(output.simulationDataKind, 'synthetic')
+  assert.equal(output.unmatched, 1)
+  assert.equal(output.matchRate, 2 / 3)
+  assert.deepEqual(output.metrics.heightCm, { count: 2, mae: 3, rmse: Math.sqrt(10), bias: -1 })
+  assert.deepEqual(output.metrics.stemDiameterMm, { count: 0, mae: null, rmse: null, bias: null })
+  await writeFile(context, JSON.stringify({ observation: { ...identity, season: 'summer' }, simulation: identity }))
+  await assert.rejects(exec(process.execPath, args), /INCOMPATIBLE_COMPARISON_BATCH/)
+})

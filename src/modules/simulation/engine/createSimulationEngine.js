@@ -74,20 +74,31 @@ export function createSimulationEngine({ modelConfig, environmentSeries, plantin
     return result
   }
 
-  function snapshot(environment) {
-    const output = plants.map(({ thermalTime, organs, ...plant }) => ({
+  function snapshot(environment, nextPlants, nextHistory) {
+    const output = nextPlants.map(({ thermalTime, organs, ...plant }) => ({
       ...plant, metrics: metrics({ thermalTime, organs }),
       organs: organs.map(({ birth, ...record }) => record),
     }))
     const sum = key => output.reduce((total, plant) => total + plant.metrics[key], 0)
-    const value = { schemaVersion: '1.0.0', dayIndex: history.length,
+    const value = { schemaVersion: '1.0.0', dayIndex: nextHistory.length,
       date: environment?.date ?? initial.observationDate,
       environment: environment && { meanTempC: environment.meanTempC, dliMolM2Day: environment.dliMolM2Day },
       plants: output,
       populationMetrics: { plantCount, averageHeightCm: sum('heightCm') / plantCount,
         averageLeafAreaCm2: sum('leafAreaCm2') / plantCount, totalFruitCount: sum('fruitCount'),
         estimatedYieldKg: sum('fruitFreshMassG') / 1000 } }
-    history.push(structuredClone(value))
+    const pending = [value]
+    while (pending.length) {
+      const field = pending.pop()
+      if (typeof field === 'number' && !Number.isFinite(field))
+        fail('NONFINITE_SIMULATION_OUTPUT', 'Non-finite snapshot value on ' + value.date)
+      if (field && typeof field === 'object') {
+        for (const child of Object.values(field)) pending.push(child)
+      }
+    }
+    nextHistory.push(structuredClone(value))
+    plants = nextPlants
+    history = nextHistory
     return structuredClone(value)
   }
 
@@ -134,7 +145,7 @@ export function createSimulationEngine({ modelConfig, environmentSeries, plantin
         !Number.isSafeInteger(initial.nodeCount + Math.floor(thermalTime / t.phyllochronDegreeDays)))
       fail('INVALID_MODEL_PARAMETERS', 'Temperature and phyllochron imply a node count outside the safe integer range')
     const columns = Array(rowCount).fill(0)
-    plants = Array.from({ length: plantCount }, (_, i) => {
+    const nextPlants = Array.from({ length: plantCount }, (_, i) => {
       const rowIndex = Math.floor(i * rowCount / plantCount)
       const plantIndexInRow = columns[rowIndex]++
       const plant = { plantId: 'P' + String(i + 1).padStart(3, '0'), rowIndex, plantIndexInRow,
@@ -152,8 +163,7 @@ export function createSimulationEngine({ modelConfig, environmentSeries, plantin
       }
       return plant
     })
-    history = []
-    return snapshot(null)
+    return snapshot(null, nextPlants, [])
   }
 
   function step() {
@@ -168,7 +178,8 @@ export function createSimulationEngine({ modelConfig, environmentSeries, plantin
       if (!Number.isFinite(biomass)) fail('NONFINITE_SIMULATION_OUTPUT', 'Non-finite biomass on ' + environment.date)
       return biomass
     })
-    plants.forEach((plant, i) => {
+    const nextPlants = structuredClone(plants)
+    nextPlants.forEach((plant, i) => {
       const biomass = dailyBiomass[i]
       const oldCount = initial.nodeCount + Math.floor(plant.thermalTime / t.phyllochronDegreeDays)
       plant.thermalTime += gdd
@@ -198,7 +209,7 @@ export function createSimulationEngine({ modelConfig, environmentSeries, plantin
       const total = plant.organs.reduce((sum, o) => sum + sinks[o.organType] / activeScale, 0)
       for (const o of plant.organs) o.dryMassG += biomass * ((sinks[o.organType] / activeScale) / total)
     })
-    return snapshot(environment)
+    return snapshot(environment, nextPlants, history)
   }
 
   return { initialize, step, reset: initialize, getSnapshot: () => structuredClone(history?.at(-1)),

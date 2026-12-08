@@ -6,6 +6,7 @@ import PopulationMetricsPanel from '../components/simulation/PopulationMetricsPa
 import SimulationToolbar from '../components/simulation/SimulationToolbar.vue'
 import sceneDefaults from '../modules/simulation/config/greenhouse-scene.json'
 import { demoSnapshots } from '../modules/simulation/renderer/demoSnapshots'
+import { evaluateObservationRows } from '../modules/simulation/data/evaluation.js'
 import { downloadSimulationResult } from '../modules/simulation/browser/downloadSimulationResult.js'
 import { initialFields, layoutFields, modelFields } from '../components/simulation/configFields'
 
@@ -34,6 +35,8 @@ const selection = ref(null)
 const selectedPlant = computed(() => snapshot.value.plants.find(p => p.plantId === selection.value))
 const run = shallowRef(null)
 const comparison = shallowRef(null)
+const comparisonContext = shallowRef(null)
+let contextUpload = 0
 const comparisonIndex = ref(0)
 const selectedComparison = computed(() => comparison.value?.[comparisonIndex.value])
 const comparisonStatus = computed(() => comparison.value === null ? '尚未校验' : comparison.value.length ? '校验已完成' : '没有可对比的记录')
@@ -77,7 +80,7 @@ async function upload(event, key) {
   const entry = { name: file.name, status: '正在校验' }
   csv.value[key] = entry
   const state = csv.value[key]
-  if (key === 'observation') comparison.value = null
+  if (key === 'observation') { comparison.value = null; comparisonContext.value = null; contextUpload++ }
   try {
     const parse = await findApi(key === 'environment' ? 'parseEnvironmentCsv' : 'parseObservationCsv')
     if (!parse) { state.status = '暂无法校验此文件'; return }
@@ -159,6 +162,8 @@ async function initialize() {
     controller?.dispose()
     controller = nextController
     active = true
+    comparisonContext.value = null
+    contextUpload++
     run.value = { ...inputs, dataKind: csv.value.environment.dataKind ?? 'user-supplied' }
     history.value = [first]
     index.value = 0
@@ -195,18 +200,34 @@ function control(action) {
     timer = setInterval(advanceDemo, 800)
   }
 }
-async function compare() {
-  const records = csv.value.observation.records
-  const comparedHistory = history.value
+async function uploadComparisonContext(event) {
+  const file = event.target.files[0]
+  event.target.value = ''
+  if (!file) return
+  const request = ++contextUpload
+  comparisonContext.value = null
+  comparison.value = null
   try {
-    const fn = await findApi('compareObservationData')
-    if (!fn) { notice.value = '模型校验暂不可用'; return }
-    const results = await fn(records, comparedHistory)
-    if (history.value !== comparedHistory || csv.value.observation.records !== records) return
-    comparison.value = results
+    const context = JSON.parse(await file.text())
+    if (!disposed && request === contextUpload) {
+      comparisonContext.value = context
+      notice.value = ''
+    }
+  } catch {
+    if (!disposed && request === contextUpload) notice.value = '比较上下文必须是有效的 JSON 文件。'
+  }
+}
+function compare() {
+  comparison.value = null
+  try {
+    comparison.value = evaluateObservationRows(csv.value.observation.records, {
+      dataKind: run.value?.dataKind, history: history.value,
+    }, comparisonContext.value)
     comparisonIndex.value = 0
     notice.value = ''
-  } catch { notice.value = '模型校验失败，请检查观测记录' }
+  } catch (error) {
+    notice.value = error.message
+  }
 }
 async function exportResult(format) {
   const inputs = run.value
@@ -322,6 +343,9 @@ onBeforeUnmount(() => { disposed = true; clearInterval(timer); controller?.dispo
       <section class="sim-card">
         <h3>模型校验</h3>
         <p>{{ csv.observation.records ? comparisonStatus : '尚未导入观测数据' }}</p>
+        <label v-if="run && csv.observation.records" class="upload">选择比较上下文 JSON
+          <input type="file" accept=".json,application/json" @change="uploadComparisonContext">
+        </label>
         <button :disabled="!run || !csv.observation.records || status === 'running'" @click="compare">比较预测与实测</button>
         <template v-if="selectedComparison">
           <select v-model.number="comparisonIndex" aria-label="校验记录">

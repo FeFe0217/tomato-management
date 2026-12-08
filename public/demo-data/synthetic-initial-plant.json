@@ -1,0 +1,15 @@
+{
+  "observationDate": "2026-03-31",
+  "ageDays": 28,
+  "heightCm": 20,
+  "stemDiameterMm": 3,
+  "nodeCount": 4,
+  "leafCount": 4,
+  "totalLeafAreaCm2": 80,
+  "organDryMassG": {
+    "stem": 1,
+    "leaf": 0.4,
+    "flower": 0,
+    "fruit": 0
+  }
+}

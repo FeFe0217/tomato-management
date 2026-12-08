@@ -86,16 +86,21 @@ export function checkMassBalance(previous, current, areaM2, { photosynthesis, al
     if (currentIds.size !== plant.organs.length)
       fail('SIMULATION_ORGAN_MISMATCH', 'Duplicate organ ID for ' + plant.plantId + ' on ' + current.date)
     const sinks = allocation.sinkStrength
-    const totalSink = plant.organs.reduce((total, organ) => total + sinks[organ.organType], 0)
+    const activeScale = plant.organs.reduce((max, organ) => Math.max(max, sinks[organ.organType]), 0)
+    const totalSink = plant.organs.reduce((total, organ) => total + sinks[organ.organType] / activeScale, 0)
     for (const organ of plant.organs) {
       let predecessorId = organ.organId
       if (!previousOrgans.has(predecessorId) && organ.organType === 'fruit') {
         const flowerId = organ.organId.replace('-FRUIT-', '-FLOWER-')
-        if (!currentIds.has(flowerId)) predecessorId = flowerId
+        const flower = previousOrgans.get(flowerId)
+        if (currentIds.has(flowerId) || flower?.organType !== 'flower' ||
+            flower.parentOrganId !== organ.parentOrganId || flower.nodeIndex !== organ.nodeIndex)
+          fail('SIMULATION_ORGAN_MISMATCH', 'New fruit has no matching replaced flower: ' + organ.organId)
+        predecessorId = flowerId
       }
       const carriedMass = previousOrgans.get(predecessorId)?.dryMassG ?? 0
       previousOrgans.delete(predecessorId)
-      const expectedMass = carriedMass + produced * sinks[organ.organType] / totalSink
+      const expectedMass = carriedMass + produced * ((sinks[organ.organType] / activeScale) / totalSink)
       const organResidual = Math.abs(organ.dryMassG - expectedMass)
       const organTolerance = 1e-10 * Math.max(1, organ.dryMassG, expectedMass)
       if (!Number.isFinite(organResidual) || organResidual > organTolerance)
@@ -165,12 +170,6 @@ export async function runExperiment({ environment, initial, parameters, layout, 
   let previous = engine.initialize()
   validateParameterSources(biologicalParameters)
   checkSnapshot(previous)
-  const { baseTemperatureC, phyllochronDegreeDays } = biologicalParameters.thermal
-  const totalThermalTime = environmentSeries.reduce((time, record) =>
-    time + Math.max(0, record.meanTempC - baseTemperatureC), 0)
-  if (!Number.isFinite(totalThermalTime) ||
-      !Number.isSafeInteger(initialPlantState.nodeCount + Math.floor(totalThermalTime / phyllochronDegreeDays)))
-    fail('INVALID_MODEL_PARAMETERS', 'Temperature and phyllochron imply a node count outside the safe integer range')
   let maxDryMassResidualG = 0
   let maxOrganDryMassResidualG = 0
   for (const record of environmentSeries) {

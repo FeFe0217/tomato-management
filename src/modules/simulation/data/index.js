@@ -46,9 +46,9 @@ async function read(file, header) {
   })
 }
 
-function number(value, field, row, { optional = false, min = 0 } = {}) {
+function number(value, field, row, { optional = false, min = 0, integer = false } = {}) {
   if (optional && value === '') return null
-  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) || !Number.isFinite(+value) || +value < min) {
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) || !Number.isFinite(+value) || +value < min || (integer && !Number.isSafeInteger(+value))) {
     throw new SimulationInputError('INVALID_NUMBER', 'Invalid numeric value', field, row)
   }
   return Number(value)
@@ -78,12 +78,12 @@ export async function parseObservationCsv(file) {
   const seen = new Set()
   return rows.map(({ date, values, row }) => {
     const plantId = values[1]
-    if (!plantId) throw new SimulationInputError('INVALID_INITIAL_STATE', 'Plant ID is required', 'plant_id', row)
+    if (!plantId || /[\u0000-\u001f\u007f]/.test(plantId)) throw new SimulationInputError('INVALID_INITIAL_STATE', 'Plant ID is required and cannot contain control characters', 'plant_id', row)
     const key = JSON.stringify([date, plantId])
     if (seen.has(key)) throw new SimulationInputError('DUPLICATE_DATE', 'Duplicate plant observation on this date', 'date', row)
     seen.add(key)
     return { date, plantId, ...Object.fromEntries(entries.map(([field, prop], i) =>
-      [prop, number(values[i + 2], field, row, { optional: true })])) }
+      [prop, number(values[i + 2], field, row, { optional: true, integer: field.endsWith('_count') })])) }
   })
 }
 

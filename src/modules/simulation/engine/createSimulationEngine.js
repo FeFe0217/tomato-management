@@ -6,9 +6,13 @@ const point = (x = 0, y = 0, z = 0) => ({ x, y, z })
 const fail = (code, message) => { throw new SimulationInputError(code, message) }
 
 export function createSimulationEngine({ modelConfig, environmentSeries, plantingLayout, initialPlantState } = {}) {
+  // Own a copy of each input so callers cannot alter a validated run or its reset.
+  modelConfig = structuredClone(modelConfig)
+  environmentSeries = structuredClone(environmentSeries)
+  plantingLayout = structuredClone(plantingLayout)
   const { thermal: t, photosynthesis: p, allocation, morphology: m, reproduction: r } = modelConfig?.biologicalParameters ?? {}
   const { plantCount, rowCount, rowSpacingCm, plantSpacingCm, originCm } = plantingLayout ?? {}
-  const initial = initialPlantState
+  const initial = structuredClone(initialPlantState)
   const groundArea = rowSpacingCm * plantSpacingCm / 10000
   let plants, history
 
@@ -88,9 +92,9 @@ export function createSimulationEngine({ modelConfig, environmentSeries, plantin
   }
 
   function initialize() {
-    if (![plantCount, rowCount].every(Number.isInteger) || rowCount < 1 || rowCount > plantCount ||
+    if (![plantCount, rowCount].every(Number.isSafeInteger) || rowCount < 1 || rowCount > plantCount ||
         ![rowSpacingCm, plantSpacingCm].every(n => Number.isFinite(n) && n > 0) ||
-        !originCm || !['x', 'y', 'z'].every(key => Number.isFinite(originCm[key]))) fail('INVALID_PLANTING_LAYOUT', 'Invalid layout')
+        !Number.isFinite(groundArea) || groundArea <= 0 || !originCm || !['x', 'y', 'z'].every(key => Number.isFinite(originCm[key]))) fail('INVALID_PLANTING_LAYOUT', 'Invalid layout')
     if (!initial || !Number.isSafeInteger(initial.nodeCount) || initial.nodeCount < 1 ||
         !Number.isInteger(initial.leafCount) || initial.leafCount < 0 || initial.leafCount > initial.nodeCount ||
         ![initial.heightCm, initial.ageDays, initial.stemDiameterMm, initial.totalLeafAreaCm2,
@@ -103,8 +107,8 @@ export function createSimulationEngine({ modelConfig, environmentSeries, plantin
         p.parEnergyMJPerMol, m.specificLeafAreaCm2PerG, m.leafLengthWidthRatio, m.leafShapeFactor,
         m.internodeLengthCm, m.stemDryMatterDensityGPerCm3, m.fruitDryMatterFraction, m.fruitDensityGPerCm3,
         r.flowerDiameterCm, ...types.map(type => allocation.sinkStrength[type])].every(n => Number.isFinite(n) && n > 0) ||
-        !Number.isFinite(t.baseTemperatureC) || !Number.isInteger(t.firstInflorescenceNodeIndex) ||
-        t.firstInflorescenceNodeIndex < 1 || !Number.isInteger(r.flowersPerInflorescence) || r.flowersPerInflorescence < 1 ||
+        !Number.isFinite(t.baseTemperatureC) || !Number.isSafeInteger(t.firstInflorescenceNodeIndex) ||
+        t.firstInflorescenceNodeIndex < 1 || !Number.isSafeInteger(r.flowersPerInflorescence) || r.flowersPerInflorescence < 1 ||
         !Number.isFinite(r.phyllotaxisAngleDeg) || !Number.isFinite(r.fruitSetRate) ||
         !(r.fruitSetRate >= 0 && r.fruitSetRate <= 1) || m.fruitDryMatterFraction > 1)
       fail('INVALID_MODEL_PARAMETERS', 'Invalid simulation parameters')
@@ -124,6 +128,11 @@ export function createSimulationEngine({ modelConfig, environmentSeries, plantin
       if (!Number.isFinite(record.dliMolM2Day) || record.dliMolM2Day < 0)
         throw new SimulationInputError('INVALID_NUMBER', 'Invalid DLI', 'dliMolM2Day', row)
     }
+    const thermalTime = environmentSeries.reduce((sum, record) =>
+      sum + Math.max(0, record.meanTempC - t.baseTemperatureC), 0)
+    if (!Number.isFinite(thermalTime) ||
+        !Number.isSafeInteger(initial.nodeCount + Math.floor(thermalTime / t.phyllochronDegreeDays)))
+      fail('INVALID_MODEL_PARAMETERS', 'Temperature and phyllochron imply a node count outside the safe integer range')
     const columns = Array(rowCount).fill(0)
     plants = Array.from({ length: plantCount }, (_, i) => {
       const rowIndex = Math.floor(i * rowCount / plantCount)
@@ -152,9 +161,15 @@ export function createSimulationEngine({ modelConfig, environmentSeries, plantin
     const environment = environmentSeries[history.length - 1]
     if (!environment) fail('SIMULATION_COMPLETED', 'Environment series exhausted')
     const gdd = Math.max(0, environment.meanTempC - t.baseTemperatureC)
-    plants.forEach((plant, i) => {
+    // Reject overflow before advancing any plant so the current day can be retried.
+    const dailyBiomass = plants.map((_, i) => {
       const lai = history.at(-1).plants[i].metrics.leafAreaCm2 / (10000 * groundArea)
       const biomass = environment.dliMolM2Day * p.parEnergyMJPerMol * -Math.expm1(-p.lightExtinctionCoefficient * lai) * groundArea * p.radiationUseEfficiencyGPerMJ
+      if (!Number.isFinite(biomass)) fail('NONFINITE_SIMULATION_OUTPUT', 'Non-finite biomass on ' + environment.date)
+      return biomass
+    })
+    plants.forEach((plant, i) => {
+      const biomass = dailyBiomass[i]
       const oldCount = initial.nodeCount + Math.floor(plant.thermalTime / t.phyllochronDegreeDays)
       plant.thermalTime += gdd
       const newCount = initial.nodeCount + Math.floor(plant.thermalTime / t.phyllochronDegreeDays)
@@ -178,8 +193,10 @@ export function createSimulationEngine({ modelConfig, environmentSeries, plantin
         }
       }
       const sinks = allocation.sinkStrength
-      const total = plant.organs.reduce((sum, o) => sum + sinks[o.organType], 0)
-      for (const o of plant.organs) o.dryMassG += biomass * sinks[o.organType] / total
+      // Normalize against an active sink first to keep the sum finite.
+      const activeScale = plant.organs.reduce((max, o) => Math.max(max, sinks[o.organType]), 0)
+      const total = plant.organs.reduce((sum, o) => sum + sinks[o.organType] / activeScale, 0)
+      for (const o of plant.organs) o.dryMassG += biomass * ((sinks[o.organType] / activeScale) / total)
     })
     return snapshot(environment)
   }

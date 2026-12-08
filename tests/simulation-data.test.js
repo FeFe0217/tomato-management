@@ -48,3 +48,11 @@ test('exports the fixed CSV columns and reproducible JSON structure', () => {
     schemaVersion: '1.0.0', modelId: 'tomato-fspm-simplified', modelVersion: '1.0.0', ...result,
   })
 })
+
+test('observation CSV rejects fractional counts and control characters in IDs', async () => {
+  const header = 'date,plant_id,height_cm,stem_diameter_mm,node_count,leaf_count,leaf_area_cm2,flower_count,fruit_count,fruit_fresh_mass_g'
+  await assert.rejects(parseObservationCsv(input(header + '\n2026-04-01,P001,,,1.5,,,,,')),
+    { code: 'INVALID_NUMBER', field: 'node_count', rowNumber: 2 })
+  await assert.rejects(parseObservationCsv(input(header + '\n2026-04-01,P00\t1,,,,,,,,')),
+    { code: 'INVALID_INITIAL_STATE', field: 'plant_id', rowNumber: 2 })
+})

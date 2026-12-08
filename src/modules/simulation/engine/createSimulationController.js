@@ -8,10 +8,12 @@ export function createSimulationController({ engine, intervalMs = 500, onSnapsho
   function advance() {
     if (status === 'disposed' || status === 'completed') return
     try {
+      const beforeInitialization = status
       if (!engine.getSnapshot()) onSnapshot?.(engine.initialize())
+      if (status !== beforeInitialization) return
       const snapshot = engine.step()
       onSnapshot?.(snapshot)
-      if (engine.isComplete()) { stop(); change('completed') }
+      if (status !== 'disposed' && engine.isComplete()) { stop(); change('completed') }
       return snapshot
     } catch (error) {
       stop()

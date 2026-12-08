@@ -1,7 +1,7 @@
 """Extract observed daily weather without assigning a light conversion."""
 import argparse
 import csv
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from openpyxl import load_workbook
@@ -27,7 +27,7 @@ def extract(source, target):
         workbook.close()
     if not observed:
         raise ValueError('No daily weather records')
-    with target.open('w', newline='', encoding='utf-8-sig') as stream:
+    with target.open('x', newline='', encoding='utf-8-sig') as stream:
         writer = csv.writer(stream)
         writer.writerow(('date', 'mean_temp_c', 'mean_illuminance_lx', 'source_row'))
         writer.writerows((day, *observed[day]) for day in sorted(observed))

@@ -6,6 +6,7 @@ import PopulationMetricsPanel from '../components/simulation/PopulationMetricsPa
 import SimulationToolbar from '../components/simulation/SimulationToolbar.vue'
 import sceneDefaults from '../modules/simulation/config/greenhouse-scene.json'
 import { demoSnapshots } from '../modules/simulation/renderer/demoSnapshots'
+import { useSimulationTimeline } from '../components/simulation/useSimulationTimeline.js'
 import { evaluateObservationRows } from '../modules/simulation/data/evaluation.js'
 import { downloadSimulationResult } from '../modules/simulation/browser/downloadSimulationResult.js'
 import { initialFields, layoutFields, modelFields } from '../components/simulation/configFields'
@@ -24,9 +25,8 @@ const model = ref(structuredClone(config('biological-parameters') ?? null))
 const dimensions = ref({ ...sceneDefaults })
 const sceneConfig = shallowRef(sceneDefaults)
 const csv = ref({ environment: {}, observation: {} })
-const history = shallowRef(demoSnapshots)
-const index = ref(0)
-const snapshot = computed(() => history.value[index.value])
+const timeline = useSimulationTimeline(demoSnapshots[0], demoSnapshots.at(-1).dayIndex)
+const { history, snapshot, latest, totalDays, completedDays, selectedDay, progress } = timeline
 const status = ref('ready')
 const statusLabels = { ready: '就绪', running: '播放中', paused: '已暂停', completed: '已结束' }
 const notice = ref('')
@@ -40,7 +40,7 @@ let contextUpload = 0
 const comparisonIndex = ref(0)
 const selectedComparison = computed(() => comparison.value?.[comparisonIndex.value])
 const comparisonStatus = computed(() => comparison.value === null ? '尚未校验' : comparison.value.length ? '校验已完成' : '没有可对比的记录')
-let controller, timer, demoCursor = 0, disposed = false
+let controller, timer, disposed = false
 
 function readField(object, path) {
   return path.split('.').reduce((value, key) => value?.[key], object)
@@ -131,7 +131,7 @@ async function loadSyntheticExperiment() {
 async function initialize() {
   notice.value = ''
   if (!engineAvailable) { notice.value = '正式仿真暂不可用，可继续查看演示'; return }
-  if (!csv.value.environment.records) { notice.value = '请先导入并校验环境 CSV'; return }
+  if (!csv.value.environment.records?.length) { notice.value = '请先导入并校验环境 CSV'; return }
   if (!model.value) { notice.value = '请等待模型参数配置'; return }
   if (initialFields.some(([key]) => readField(initial.value, key) == null)) {
     notice.value = '请补齐初始植株状态'
@@ -149,10 +149,9 @@ async function initialize() {
     let active = false
     const nextController = createController({
       engine, intervalMs: 500,
-      onSnapshot() {
+      onSnapshot(next) {
         if (!active) return
-        history.value = [...engine.getHistory()]
-        index.value = history.value.length - 1
+        timeline.acceptSnapshot(next)
         comparison.value = null
       },
       onStatusChange(next) { if (active) status.value = next },
@@ -165,8 +164,7 @@ async function initialize() {
     comparisonContext.value = null
     contextUpload++
     run.value = { ...inputs, dataKind: csv.value.environment.dataKind ?? 'user-supplied' }
-    history.value = [first]
-    index.value = 0
+    timeline.initialize(first, inputs.environmentSeries.length)
     status.value = controller.getStatus()
     comparison.value = null
     selection.value = null
@@ -174,28 +172,33 @@ async function initialize() {
     notice.value = message(error, '无法初始化，请检查初始状态、布局、环境日期和模型参数')
   } finally { initializing.value = false }
 }
+function browseDay(event) {
+  if (status.value !== 'running') timeline.selectDay(Number(event.target.value))
+  event.target.value = selectedDay.value
+}
 function advanceDemo() {
-  demoCursor = Math.min(demoCursor + 1, history.value.length - 1)
-  index.value = demoCursor
-  if (demoCursor === history.value.length - 1) {
+  timeline.acceptSnapshot(demoSnapshots[completedDays.value + 1])
+  if (completedDays.value === totalDays.value) {
     clearInterval(timer)
     status.value = 'completed'
   }
 }
 function control(action) {
+  if (action === 'start' && status.value === 'running') return
+  if (['start', 'step'].includes(action) && completedDays.value >= totalDays.value) return
   if (controller) {
     try {
-      if (action === 'start') index.value = history.value.length - 1
+      if (action === 'start') timeline.selectDay(completedDays.value)
       controller[action]()
     } catch (error) { notice.value = message(error, '无法执行仿真操作') }
     return
   }
   clearInterval(timer)
-  if (action === 'reset') { demoCursor = 0; index.value = 0; status.value = 'ready' }
+  if (action === 'reset') { timeline.acceptSnapshot(demoSnapshots[0]); status.value = 'ready' }
   if (action === 'pause') status.value = 'paused'
   if (action === 'step') { status.value = 'paused'; advanceDemo() }
   if (action === 'start') {
-    index.value = demoCursor
+    timeline.selectDay(completedDays.value)
     status.value = 'running'
     timer = setInterval(advanceDemo, 800)
   }
@@ -317,13 +320,17 @@ onBeforeUnmount(() => { disposed = true; clearInterval(timer); controller?.dispo
         果实 {{ selectedPlant.metrics.fruitCount ?? '—' }}
       </div>
       <div class="controls">
-        <div class="bar"><span>{{ snapshot.date }} · 第 {{ snapshot.dayIndex }} 天</span>
-          <select v-model.number="index" aria-label="历史日期" :disabled="status === 'running'">
-            <option v-for="(entry,i) in history" :key="entry.dayIndex" :value="i">{{ entry.date }}</option>
+        <div class="bar"><span>查看 {{ snapshot.date }} · 第 {{ snapshot.dayIndex }} 天</span>
+          <select :value="selectedDay" @change="browseDay" aria-label="历史日期" :disabled="status === 'running'">
+            <option v-for="entry in history" :key="entry.dayIndex" :value="entry.dayIndex">{{ entry.date }}</option>
           </select>
         </div>
-        <input v-model.number="index" type="range" aria-label="历史时间轴" min="0" :max="history.length - 1"
-          :disabled="status === 'running' || history.length < 2">
+        <div class="bar">
+          <span>已完成 {{ completedDays }} / {{ totalDays }} 天 · {{ progress }}%</span>
+          <span v-if="selectedDay !== completedDays">已计算至 {{ latest.date }}</span>
+        </div>
+        <input :value="selectedDay" @input="browseDay" type="range" aria-label="历史时间轴" min="0" :max="totalDays"
+          :disabled="status === 'running' || completedDays === 0">
         <SimulationToolbar :status="status" @start="control('start')" @pause="control('pause')"
           @step="control('step')" @reset="control('reset')"/>
       </div>

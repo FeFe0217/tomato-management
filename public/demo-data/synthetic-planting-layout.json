@@ -1,0 +1,11 @@
+{
+  "plantCount": 6,
+  "rowCount": 2,
+  "rowSpacingCm": 100,
+  "plantSpacingCm": 40,
+  "originCm": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+  }
+}

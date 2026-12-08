@@ -6,6 +6,7 @@ import PopulationMetricsPanel from '../components/simulation/PopulationMetricsPa
 import SimulationToolbar from '../components/simulation/SimulationToolbar.vue'
 import sceneDefaults from '../modules/simulation/config/greenhouse-scene.json'
 import { demoSnapshots } from '../modules/simulation/renderer/demoSnapshots'
+import { downloadSimulationResult } from '../modules/simulation/browser/downloadSimulationResult.js'
 import { initialFields, layoutFields, modelFields } from '../components/simulation/configFields'
 
 const defaults = import.meta.glob('../modules/simulation/config/{initial-plant-state,greenhouse-layout,biological-parameters}.json', { eager: true, import: 'default' })
@@ -97,6 +98,33 @@ function applyDimensions() {
   sceneConfig.value = { ...dimensions.value }
   notice.value = ''
 }
+async function loadSyntheticExperiment() {
+  initializing.value = true
+  try {
+    const root = import.meta.env.BASE_URL + 'demo-data/'
+    const [weather, plant, placement] = await Promise.all(
+      ['synthetic-environment-30d.csv', 'synthetic-initial-plant.json', 'synthetic-planting-layout.json'].map(async name => {
+        const response = await fetch(root + name)
+        if (!response.ok) throw new Error('Cannot load synthetic experiment')
+        return response
+      }),
+    )
+    const parse = await findApi('parseEnvironmentCsv')
+    const [records, initialPlant, plantingLayout] = await Promise.all([
+      parse(weather), plant.json(), placement.json(),
+    ])
+    if (disposed) return
+    initial.value = initialPlant
+    layout.value = plantingLayout
+    model.value = structuredClone(config('biological-parameters'))
+    csv.value.environment = { name: 'synthetic-environment-30d.csv', status: '已校验 · 合成数据', records, dataKind: 'synthetic' }
+    await initialize()
+  } catch {
+    if (!disposed) notice.value = '无法加载 30 天合成实验'
+  } finally {
+    initializing.value = false
+  }
+}
 async function initialize() {
   notice.value = ''
   if (!engineAvailable) { notice.value = '正式仿真暂不可用，可继续查看演示'; return }
@@ -131,7 +159,7 @@ async function initialize() {
     controller?.dispose()
     controller = nextController
     active = true
-    run.value = inputs
+    run.value = { ...inputs, dataKind: csv.value.environment.dataKind ?? 'user-supplied' }
     history.value = [first]
     index.value = 0
     status.value = controller.getStatus()
@@ -181,14 +209,19 @@ async function compare() {
   } catch { notice.value = '模型校验失败，请检查观测记录' }
 }
 async function exportResult(format) {
+  const inputs = run.value
+  const snapshots = history.value
+  if (!inputs) return
   try {
     const fn = await findApi(format === 'csv' ? 'exportMetricsCsv' : 'exportSimulationJson')
     if (!fn) { notice.value = '结果下载暂不可用'; return }
-    const { biologicalParameters } = run.value
-    await fn(format === 'csv' ? history.value : {
-      schemaVersion: '1.0.0', ...run.value, modelId: biologicalParameters.modelId,
-      modelVersion: biologicalParameters.modelVersion, history: history.value,
+    const { biologicalParameters } = inputs
+    if (disposed) return
+    const content = await fn(format === 'csv' ? snapshots : {
+      schemaVersion: '1.0.0', ...inputs, modelId: biologicalParameters.modelId,
+      modelVersion: biologicalParameters.modelVersion, history: snapshots,
     })
+    if (!disposed) downloadSimulationResult(format, content, inputs.dataKind)
     notice.value = ''
   } catch { notice.value = '无法下载仿真结果' }
 }
@@ -250,10 +283,11 @@ onBeforeUnmount(() => { disposed = true; clearInterval(timer); controller?.dispo
         </label>
       </details>
       <button class="primary" :disabled="initializing" @click="initialize">初始化正式仿真</button>
+      <button :disabled="initializing" @click="loadSyntheticExperiment">运行准备 · 30 天合成数据</button>
     </aside>
 
     <section class="center sim-card" aria-label="温室三维场景">
-      <div class="bar"><h2>温室三维场景</h2><span :class="{ demo: !run }">{{ run ? '正式仿真' : '演示数据' }} · {{ statusLabels[status] }}</span></div>
+      <div class="bar"><h2>温室三维场景</h2><span :class="{ demo: !run }">{{ run?.dataKind === 'synthetic' ? '合成仿真' : run ? '正式仿真' : '演示数据' }} · {{ statusLabels[status] }}</span></div>
       <GreenhouseScene class="stage" :snapshot="snapshot" :greenhouse-config="sceneConfig"
         @select="selection = $event" @error="notice = '三维场景无法显示，请检查浏览器的 WebGL 支持'"/>
       <div v-if="selectedPlant" class="selection">

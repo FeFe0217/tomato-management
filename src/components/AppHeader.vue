@@ -6,7 +6,7 @@ const navItems = [
   { label: "环境监测", path: "/environment" },
   { label: "水肥管理", path: "/irrigation" },
   { label: "生长监测", path: "/growth" },
-  { label: "数据分析", path: "/analytics" }
+  { label: "三维生长模拟", path: "/simulation" }
 ]
 </script>
 
@@ -18,8 +18,8 @@ const navItems = [
         <div class="brand-logo">🍅</div>
 
         <div class="brand-info">
-          <h1>智慧番茄种植管理平台</h1>
-          <p>Smart Tomato Cultivation Management System</p>
+          <h1>设施番茄种植管理平台</h1>
+          <p>Greenhouse Tomato Cultivation Management System</p>
         </div>
       </div>
 

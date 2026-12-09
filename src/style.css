@@ -27,6 +27,10 @@ body {
     #031426;
 }
 
+body:has(.login-page) {
+  min-width: 0;
+}
+
 button {
   font-family: inherit;
 }

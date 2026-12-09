@@ -1,7 +1,37 @@
 ﻿<script setup>
-import { ref, watch } from "vue"
+import { onMounted, onUnmounted, ref, watch } from "vue"
 import { RouterLink, useRoute } from "vue-router"
 import { logout, username } from "../session.js"
+
+const beijingFormatter = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  weekday: 'long',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23'
+})
+
+function readBeijingClock() {
+  const parts = Object.fromEntries(beijingFormatter.formatToParts(new Date()).map(
+    ({ type, value }) => [type, value]
+  ))
+  return {
+    date: [parts.year, parts.month, parts.day].join('-'),
+    time: [parts.hour, parts.minute, parts.second].join(':'),
+    weekday: parts.weekday
+  }
+}
+
+const clock = ref(readBeijingClock())
+let clockTimer
+onMounted(() => {
+  clockTimer = setInterval(() => { clock.value = readBeijingClock() }, 1000)
+})
+onUnmounted(() => clearInterval(clockTimer))
 
 const route = useRoute()
 const account = ref(null)
@@ -61,9 +91,9 @@ const navItems = [
         <div class="date-time">
           <span class="clock-icon">◷</span>
           <div class="date-lines">
-            <strong>2026-04-22</strong>
-            <strong>15:30:46</strong>
-            <small>星期三</small>
+            <strong>{{ clock.date }}</strong>
+            <strong>{{ clock.time }}</strong>
+            <small>{{ clock.weekday }}</small>
           </div>
         </div>
 

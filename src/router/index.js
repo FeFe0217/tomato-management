@@ -8,6 +8,7 @@ import GrowthSimulationView from '../views/GrowthSimulationView.vue'
 
 // 五个页面的路由配置
 const routes = [
+  { path: '/login', name: 'Login', component: () => import('../views/LoginView.vue') },
   { path: '/simulation', component: GrowthSimulationView },
   {
     path: '/',
